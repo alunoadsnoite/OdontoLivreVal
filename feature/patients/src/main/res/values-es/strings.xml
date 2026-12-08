@@ -143,4 +143,6 @@
     <string name="pdf_professional">Profesional: %1$s · CRO %2$s</string>
     <string name="demo_patient_draft_restored">Se restauró el borrador cifrado. Revisa y guarda la evolución.</string>
     <string name="demo_patient_draft_save_failed">No se pudo guardar el borrador cifrado. Guarda la evolución antes de salir.</string>
+    <string name="archive_evolution">Vinculado a la evolución n.º %1$d</string>
+    <string name="archive_evolution_instructions">Firme el PDF externamente. Valide la firma y compruebe el número de la evolución antes de archivar.</string>
 </resources>

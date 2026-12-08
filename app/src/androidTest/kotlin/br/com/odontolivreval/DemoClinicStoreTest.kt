@@ -140,7 +140,7 @@ class DemoClinicStoreTest {
     }
 
     @Test
-    fun exportsOdontogramAndRestoresPatientAttachments() = runBlocking {
+    fun restoresEvolutionHistoryAndPatientAttachments() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = Files.createTempDirectory(app.cacheDir.toPath(), "clinic-attachments-").toFile()
         val isolatedContext = object : ContextWrapper(app) {
@@ -168,6 +168,20 @@ class DemoClinicStoreTest {
             assertTrue(clinicalCopy.contains("CRO-CE 12345"))
             val evolution = ClinicalPdf.text(store, patient, ClinicalExport.Evolution(visit.id))
             assertTrue(evolution.contains("55:O: R"))
+            store.saveProfessionalProfile(store.getProfessionalProfile().copy(
+                name = "Autor da retificação", cro = "67890", croUF = "PB",
+            ))
+            val revision = store.saveVisit(visit.copy(diagnosis = "Diagnóstico retificado"))
+            assertEquals(visit.id, revision.previousVisitId)
+            assertTrue(revision.id != visit.id)
+            assertTrue(visit.recordedAtMillis != null)
+            assertTrue(revision.recordedAtMillis != null)
+            assertEquals(listOf(revision, visit), store.listVisits(patient.id))
+
+            val revisionText = ClinicalPdf.text(store, patient, ClinicalExport.Evolution(revision.id))
+            assertTrue(revisionText.contains("Revisão da evolução nº ${visit.id}"))
+            assertTrue(revisionText.contains("CRO-PB 67890"))
+            assertTrue(revisionText.contains("Diagnóstico retificado"))
             val receipt = ClinicalPdf.text(store, patient,
                 ClinicalExport.Receipt("Paciente fictício, titular", "Cópia da ficha e das evoluções"))
             assertTrue(receipt.contains("Cópia da ficha e das evoluções"))
@@ -186,8 +200,17 @@ class DemoClinicStoreTest {
             store.addPrescription(patient.id, Uri.fromFile(pdf))
             val recipe = store.listPrescriptions(patient.id).single()
             assertEquals(PrescriptionFormat.PDF, recipe.format)
-            store.addPrescription(patient.id, Uri.fromFile(pdf), archivedDocument = true)
+            val evolutionPdf = directory.resolve("evolucao-${revision.id}.pdf")
+            evolutionPdf.outputStream().use { ClinicalPdf.write(revisionText, it) }
+            val otherPatient = store.savePatient(null, "Outro paciente fictício")
+            val invalidArchive = runCatching {
+                store.addPrescription(otherPatient.id, Uri.fromFile(evolutionPdf), archivedDocument = true, evolutionId = revision.id)
+            }
+            assertTrue(invalidArchive.exceptionOrNull() is ClinicStorageException)
+            assertTrue(store.listPrescriptions(otherPatient.id, archivedDocuments = true).isEmpty())
+            store.addPrescription(patient.id, Uri.fromFile(evolutionPdf), archivedDocument = true, evolutionId = revision.id)
             val archived = store.listPrescriptions(patient.id, archivedDocuments = true).single()
+            assertEquals(revision.id, archived.evolutionId)
             assertEquals(recipe.id, store.listPrescriptions(patient.id).single().id)
 
             val backupFile = directory.resolve("anexos.odl")
@@ -208,16 +231,25 @@ class DemoClinicStoreTest {
             assertTrue(failed.exceptionOrNull() is ClinicStorageException)
             assertEquals(listOf(radiograph), store.listRadiographs(patient.id))
             assertEquals(listOf(recipe), store.listPrescriptions(patient.id))
-            store.restoreBackup(backup, password)
-            assertEquals(marks, store.listVisits(patient.id).single().odontogram)
-            assertEquals(1, store.listRadiographs(patient.id).size)
+            val restoredDirectory = directory.resolve("restaurado").apply { mkdir() }
+            val restoredContext = object : ContextWrapper(app) {
+                override fun getApplicationContext(): Context = this
+                override fun getNoBackupFilesDir(): File = restoredDirectory
+            }
+            val restoredStore = DemoClinicStore(restoredContext)
+            assertTrue(restoredStore.listVisits(patient.id).isEmpty())
+            restoredStore.restoreBackup(backup, password)
+            assertEquals(listOf(revision, visit), restoredStore.listVisits(patient.id))
+            assertEquals(evolution, ClinicalPdf.text(restoredStore, patient, ClinicalExport.Evolution(visit.id)))
+            assertEquals(revisionText, ClinicalPdf.text(restoredStore, patient, ClinicalExport.Evolution(revision.id)))
+            assertEquals(1, restoredStore.listRadiographs(patient.id).size)
             val copy = directory.resolve("copia.pdf")
-            store.copyPrescription(patient.id, recipe.id, Uri.fromFile(copy))
+            restoredStore.copyPrescription(patient.id, recipe.id, Uri.fromFile(copy))
             assertTrue(copy.readBytes().contentEquals(pdf.readBytes()))
-            assertEquals(archived.id, store.listPrescriptions(patient.id, archivedDocuments = true).single().id)
+            assertEquals(archived, restoredStore.listPrescriptions(patient.id, archivedDocuments = true).single())
             val archivedCopy = directory.resolve("copia-arquivada.pdf")
-            store.copyPrescription(patient.id, archived.id, Uri.fromFile(archivedCopy))
-            assertTrue(archivedCopy.readBytes().contentEquals(pdf.readBytes()))
+            restoredStore.copyPrescription(patient.id, archived.id, Uri.fromFile(archivedCopy))
+            assertTrue(archivedCopy.readBytes().contentEquals(evolutionPdf.readBytes()))
         } finally {
             directory.deleteRecursively()
         }

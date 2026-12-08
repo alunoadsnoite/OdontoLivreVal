@@ -53,6 +53,7 @@ fun PatientRecordScreen(
     radiographs: @Composable () -> Unit = {},
     prescriptions: @Composable () -> Unit = {},
     exportOdontogram: @Composable (Long?) -> Unit = {},
+    evolutionPdfControls: @Composable (Long) -> Unit = {},
     documentPhotos: @Composable (Long) -> Unit = {},
     onDocuments: () -> Unit = {},
     onCertificates: () -> Unit = {},
@@ -239,8 +240,14 @@ fun PatientRecordScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            Text(
+                stringResource(R.string.archive_evolution_instructions),
+                style = MaterialTheme.typography.bodySmall,
+            )
             state.visits.forEach { visit ->
-                VisitCard(visit = visit, active = visit.id == state.activeVisitId)
+                VisitCard(visit = visit, active = visit.id == state.activeVisitId) {
+                    evolutionPdfControls(visit.id)
+                }
             }
         }
 
@@ -312,7 +319,7 @@ private fun PatientRecordMessage(message: String) {
 }
 
 @Composable
-private fun VisitCard(visit: VisitRecord, active: Boolean) {
+private fun VisitCard(visit: VisitRecord, active: Boolean, pdfControls: @Composable () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -384,6 +391,7 @@ private fun VisitCard(visit: VisitRecord, active: Boolean) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            pdfControls()
         }
     }
 }

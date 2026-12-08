@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var documentFileModel: DocumentFileExportViewModel
     private lateinit var themeModel: SettingsViewModel
     private var pendingPrescriptionArchive = false
+    private var pendingEvolutionId: Long? = null
 
     private val createDocumentPdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         documentFileModel.finish(LanguagePreferences.localizedContext(applicationContext), uri)
@@ -64,9 +65,14 @@ class MainActivity : ComponentActivity() {
 
     private val pickPrescription = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val patientId = pendingPrescriptionPatient
+        val evolutionId = pendingEvolutionId
         pendingPrescriptionPatient = null
+        pendingEvolutionId = null
         if (uri != null && patientId != null) {
-            prescriptionModel.transfer((application as OdontoApplication).demoClinic, patientId, uri, pendingPrescriptionArchive)
+            prescriptionModel.transfer(
+                (application as OdontoApplication).demoClinic, patientId, uri, pendingPrescriptionArchive,
+                evolutionId = evolutionId,
+            )
         }
     }
 
@@ -149,6 +155,7 @@ class MainActivity : ComponentActivity() {
         prescriptionModel = models[PrescriptionViewModel::class.java]
         documentFileModel = models[DocumentFileExportViewModel::class.java]
         pendingPrescriptionArchive = savedInstanceState?.getBoolean("prescriptionArchive") == true
+        pendingEvolutionId = savedInstanceState?.getLong("prescriptionEvolution")?.takeIf { it > 0 }
         documentPhotoModel = models[DocumentPhotoImportViewModel::class.java]
         pendingPrescriptionPatient = savedInstanceState?.getLong("prescriptionPatient")?.takeIf { it > 0 }
         savedInstanceState?.getLongArray("prescriptionCopy")?.let { pendingPrescriptionCopy = it[0] to it[1] }
@@ -208,6 +215,25 @@ class MainActivity : ComponentActivity() {
                                         onExport = { launchPatientPdf(OdontogramRequest(patientId, it), "Odontograma.pdf") },
                                         onClinicalExport = { request, fileName ->
                                             launchPatientPdf(OdontogramRequest(patientId, clinical = request), fileName)
+                                        },
+                                    )
+                                },
+                                evolutionPdfControls = { patientId, evolutionId ->
+                                    EvolutionPdfControls(
+                                        evolutionId = evolutionId,
+                                        exporting = pdf?.result == OdontogramResult.SAVING,
+                                        archiveBusy = prescription.busy,
+                                        archiveState = prescription.takeIf {
+                                            it.patientId == patientId && it.evolutionId == evolutionId
+                                        },
+                                        onExport = {
+                                            launchPatientPdf(
+                                                OdontogramRequest(patientId, clinical = ClinicalExport.Evolution(evolutionId)),
+                                                "Evolucao-$evolutionId.pdf",
+                                            )
+                                        },
+                                        onArchive = {
+                                            launchPrescriptionImport(patientId, archive = true, evolutionId = evolutionId)
                                         },
                                     )
                                 },
@@ -279,6 +305,7 @@ class MainActivity : ComponentActivity() {
         pendingRadiographPatient?.let { outState.putLong("radiographPatient", it) }
         pendingPrescriptionPatient?.let { outState.putLong("prescriptionPatient", it) }
         outState.putBoolean("prescriptionArchive", pendingPrescriptionArchive)
+        pendingEvolutionId?.let { outState.putLong("prescriptionEvolution", it) }
         pendingPrescriptionCopy?.let { outState.putLongArray("prescriptionCopy", longArrayOf(it.first, it.second)) }
         pendingPdf?.takeUnless { it.clinical is ClinicalExport.Receipt }?.let {
             outState.putLong("pdfPatient", it.patientId)
@@ -304,16 +331,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun launchPrescriptionImport(patientId: Long, archive: Boolean) {
+    private fun launchPrescriptionImport(patientId: Long, archive: Boolean, evolutionId: Long? = null) {
         if (pendingPrescriptionPatient != null || pendingPrescriptionCopy != null || prescriptionModel.state.value.busy) return
         pendingPrescriptionPatient = patientId
         pendingPrescriptionArchive = archive
+        pendingEvolutionId = evolutionId
         try {
             val formats = if (archive) listOf(PrescriptionFormat.PDF) else PrescriptionFormat.entries
             pickPrescription.launch(formats.map { it.mimeType }.toTypedArray())
         } catch (_: ActivityNotFoundException) {
             pendingPrescriptionPatient = null
-            prescriptionModel.fail(patientId, archive)
+            pendingEvolutionId = null
+            prescriptionModel.fail(patientId, archive, evolutionId)
         }
     }
 
@@ -492,7 +521,7 @@ private fun PdfExportControls(
         stringResource(if (visitId == null) R.string.odontogram_pdf_save_first else R.string.odontogram_pdf_privacy),
         style = MaterialTheme.typography.bodySmall,
     )
-    ClinicalPdfControls(visitId, result == OdontogramResult.SAVING, onClinicalExport)
+    ClinicalPdfControls(result == OdontogramResult.SAVING, onClinicalExport)
     if (result != null) {
         Text(stringResource(when (result) {
             OdontogramResult.SAVING -> R.string.odontogram_pdf_working

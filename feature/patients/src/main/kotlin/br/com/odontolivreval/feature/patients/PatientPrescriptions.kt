@@ -54,6 +54,9 @@ fun PatientPrescriptions(
     if (files?.isEmpty() == true) Text(stringResource(if (archivedDocuments) R.string.archive_empty else R.string.prescriptions_empty))
     files.orEmpty().forEach { file ->
         Text(file.name, style = MaterialTheme.typography.bodyMedium)
+        file.evolutionId?.let {
+            Text(stringResource(R.string.archive_evolution, it), style = MaterialTheme.typography.bodySmall)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { onCopy(file) }, enabled = !busy) {
                 Text(stringResource(R.string.prescriptions_copy))

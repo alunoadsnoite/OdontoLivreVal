@@ -169,7 +169,7 @@ internal class FakeClinicStore : ClinicStore {
 
     override suspend fun listPrescriptions(patientId: Long, archivedDocuments: Boolean): List<PrescriptionFile> = error("Not used")
 
-    override suspend fun addPrescription(patientId: Long, uri: Uri, archivedDocument: Boolean) = error("Not used")
+    override suspend fun addPrescription(patientId: Long, uri: Uri, archivedDocument: Boolean, evolutionId: Long?) = error("Not used")
 
     override suspend fun copyPrescription(patientId: Long, id: Long, uri: Uri) = error("Not used")
 
