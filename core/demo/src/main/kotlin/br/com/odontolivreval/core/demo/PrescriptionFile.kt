@@ -15,6 +15,7 @@ data class PrescriptionFile(
     val name: String,
     val format: PrescriptionFormat,
     val archivedDocument: Boolean = false,
+    val evolutionId: Long? = null,
 )
 
 internal data class StoredPrescription(val file: PrescriptionFile, val content: AttachmentContent)

@@ -17,20 +17,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
 @Composable
+internal fun EvolutionPdfControls(
+    evolutionId: Long,
+    exporting: Boolean,
+    archiveBusy: Boolean,
+    archiveState: PrescriptionState?,
+    onExport: () -> Unit,
+    onArchive: () -> Unit,
+) {
+    OutlinedButton(enabled = !exporting, onClick = onExport) {
+        Text("Exportar evolução para assinatura")
+    }
+    OutlinedButton(enabled = !archiveBusy, onClick = onArchive) {
+        Text("Arquivar PDF assinado da evolução nº $evolutionId")
+    }
+    if (archiveState != null) {
+        val message = when {
+            archiveState.busy -> "Arquivando PDF…"
+            archiveState.failed -> "Não foi possível arquivar o PDF."
+            else -> "PDF vinculado à evolução nº $evolutionId. Consulte em Assinaturas."
+        }
+        Text(message, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
 internal fun ClinicalPdfControls(
-    visitId: Long?,
     saving: Boolean,
     export: (ClinicalExport, String) -> Unit,
 ) {
     var showReceipt by remember { mutableStateOf(false) }
-
-    OutlinedButton(enabled = visitId != null && !saving, onClick = {
-        visitId?.let { export(ClinicalExport.Evolution(it), "Evolucao-$it.pdf") }
-    }) { Text("Exportar evolução para assinatura") }
-    Text(
-        "Confira o PDF e assine em um assinador externo. Use VALIDAR para conferir a assinatura e arquive o PDF final em Assinaturas. O app guarda o arquivo importado.",
-        style = MaterialTheme.typography.bodySmall,
-    )
 
     OutlinedButton(enabled = !saving, onClick = {
         export(ClinicalExport.RecordCopy, "Copia-ficha-e-evolucoes.pdf")

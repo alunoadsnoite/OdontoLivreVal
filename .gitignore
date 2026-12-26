@@ -10,3 +10,6 @@ signing.properties
 .externalNativeBuild/
 .cxx/
 gradle/gradle-daemon-jvm.properties
+
+# PDFs gerados em testes/exportações
+/output/

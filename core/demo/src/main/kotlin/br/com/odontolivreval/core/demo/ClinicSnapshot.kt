@@ -153,7 +153,8 @@ internal data class ClinicSnapshot(
         .put("prescriptions", JSONArray().apply {
             prescriptions.forEach {
                 put(JSONArray().put(it.file.id).put(it.file.patientId).put(it.file.name)
-                    .put(it.file.format.name).putReference(it.content).put(it.file.archivedDocument))
+                    .put(it.file.format.name).putReference(it.content).put(it.file.archivedDocument)
+                    .put(it.file.evolutionId ?: JSONObject.NULL))
             }
         })
         .put("documentPhotos", JSONArray().apply {
@@ -343,7 +344,9 @@ internal data class ClinicSnapshot(
             || prescriptions.map { it.file.id }.toSet().size != prescriptions.size
             || prescriptions.any {
                 it.file.id <= 0 || it.file.patientId !in patientIds ||
-                    it.file.name.length !in 1..120 || (it.file.archivedDocument && it.file.format != PrescriptionFormat.PDF)
+                    it.file.name.length !in 1..120 || (it.file.archivedDocument && it.file.format != PrescriptionFormat.PDF) ||
+                    (it.file.evolutionId != null && (!it.file.archivedDocument ||
+                        visits.none { visit -> visit.id == it.file.evolutionId && visit.patientId == it.file.patientId }))
             }
             || documentPhotos.map { it.file.id }.toSet().size != documentPhotos.size
             || documentPhotos.any { it.file.id <= 0 || it.file.patientId !in patientIds }
@@ -514,8 +517,9 @@ internal data class ClinicSnapshot(
                     val format = PrescriptionFormat.entries.firstOrNull { format -> format.name == it.getString(3) }
                         ?: throw IOException("Invalid prescription format")
                     val archived = version >= 10 && it.getBoolean(6)
+                    val evolutionId = if (version >= 19 && !it.isNull(7)) it.integer(7) else null
                     StoredPrescription(
-                        PrescriptionFile(it.integer(0), it.integer(1), it.getString(2), format, archived),
+                        PrescriptionFile(it.integer(0), it.integer(1), it.getString(2), format, archived, evolutionId),
                         it.attachment(version, 4),
                     )
                 }
@@ -754,7 +758,7 @@ internal data class ClinicSnapshot(
 
         private val minDay = LocalDate.MIN.toEpochDay()
         private val maxDay = LocalDate.MAX.toEpochDay()
-        private const val currentVersion = 18
+        private const val currentVersion = 19
 
         private fun JSONArray.attachment(version: Int, index: Int): AttachmentContent {
             val value = getString(index)

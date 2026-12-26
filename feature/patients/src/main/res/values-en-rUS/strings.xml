@@ -143,4 +143,6 @@
     <string name="pdf_professional">Professional: %1$s · CRO %2$s</string>
     <string name="demo_patient_draft_restored">Encrypted draft restored. Review and save the visit record.</string>
     <string name="demo_patient_draft_save_failed">Could not save the encrypted draft. Save the visit record before leaving.</string>
+    <string name="archive_evolution">Linked to clinical entry no. %1$d</string>
+    <string name="archive_evolution_instructions">Sign the PDF externally. Validate the signature and compare the clinical entry number before archiving.</string>
 </resources>

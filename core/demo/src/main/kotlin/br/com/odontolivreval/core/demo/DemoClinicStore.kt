@@ -1517,9 +1517,17 @@ class DemoClinicStore(context: Context) : ClinicStore {
         load().prescriptions.map { it.file }.filter { it.patientId == patientId && it.archivedDocument == archivedDocuments }
     }
 
-    override suspend fun addPrescription(patientId: Long, uri: Uri, archivedDocument: Boolean) = access {
+    override suspend fun addPrescription(
+        patientId: Long,
+        uri: Uri,
+        archivedDocument: Boolean,
+        evolutionId: Long?,
+    ) = access {
         val snapshot = load()
         requirePatient(snapshot, patientId)
+        if (evolutionId != null && (!archivedDocument ||
+                snapshot.visits.none { it.id == evolutionId && it.patientId == patientId })
+        ) throw IOException("Invalid evolution for archived PDF")
         val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open prescription")
         val bytes = input.use { it.readBounded(maxAttachmentBytes) }
         val format = prescriptionFormat(bytes)
@@ -1531,7 +1539,10 @@ class DemoClinicStore(context: Context) : ClinicStore {
         val name = displayName.orEmpty().substringBeforeLast('.').filterNot { it.isISOControl() }.trim()
             .ifBlank { if (archivedDocument) "Documento" else "Receita" }.take(110) + "." + format.extension
         val id = nextId(snapshot.prescriptions.map { it.file.id })
-        val file = StoredPrescription(PrescriptionFile(id, patientId, name, format, archivedDocument), writeNewAttachment(snapshot, bytes))
+        val file = StoredPrescription(
+            PrescriptionFile(id, patientId, name, format, archivedDocument, evolutionId),
+            writeNewAttachment(snapshot, bytes),
+        )
         persist(snapshot.copy(prescriptions = snapshot.prescriptions + file))
     }
 

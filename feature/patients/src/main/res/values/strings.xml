@@ -142,4 +142,6 @@
     <string name="demo_patient_draft_restored">Rascunho criptografado restaurado. Revise e salve a evolução.</string>
     <string name="demo_patient_draft_save_failed">Não foi possível salvar o rascunho criptografado. Salve a evolução antes de sair.</string>
     <string name="clinical_attachments_retained">Os arquivos anexados ao prontuário são preservados pelo app.</string>
+    <string name="archive_evolution">Vinculado à evolução nº %1$d</string>
+    <string name="archive_evolution_instructions">Assine o PDF externamente. Confira a assinatura no VALIDAR e compare o número da evolução antes de arquivar.</string>
 </resources>
